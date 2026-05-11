@@ -28,10 +28,6 @@ jobs:
           --health-timeout 5s
           --health-retries 5
 
-    defaults:
-      run:
-        working-directory: module13_is601
-
     steps:
       - uses: actions/checkout@v4
 
@@ -42,13 +38,15 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ hashFiles('module13_is601/requirements.txt') }}
+          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
           restore-keys: |
             ${{ runner.os }}-pip-
 
       - name: Install Python dependencies
         env:
           DATABASE_URL: postgresql://user:password@localhost:5432/mytestdb
+          JWT_SECRET_KEY: ci-test-secret-key-not-used-in-production-32x
+          JWT_REFRESH_SECRET_KEY: ci-test-refresh-key-not-used-in-production-x
         run: |
           python -m venv venv
           source venv/bin/activate
@@ -63,6 +61,8 @@ jobs:
       - name: Run unit tests
         env:
           DATABASE_URL: postgresql://user:password@localhost:5432/mytestdb
+          JWT_SECRET_KEY: ci-test-secret-key-not-used-in-production-32x
+          JWT_REFRESH_SECRET_KEY: ci-test-refresh-key-not-used-in-production-x
         run: |
           source venv/bin/activate
           mkdir -p test-results
@@ -71,6 +71,8 @@ jobs:
       - name: Run integration tests
         env:
           DATABASE_URL: postgresql://user:password@localhost:5432/mytestdb
+          JWT_SECRET_KEY: ci-test-secret-key-not-used-in-production-32x
+          JWT_REFRESH_SECRET_KEY: ci-test-refresh-key-not-used-in-production-x
         run: |
           source venv/bin/activate
           pytest tests/integration/ --junitxml=test-results/integration.xml
@@ -78,6 +80,8 @@ jobs:
       - name: Run E2E tests
         env:
           DATABASE_URL: postgresql://user:password@localhost:5432/mytestdb
+          JWT_SECRET_KEY: ci-test-secret-key-not-used-in-production-32x
+          JWT_REFRESH_SECRET_KEY: ci-test-refresh-key-not-used-in-production-x
         run: |
           source venv/bin/activate
           pytest tests/e2e/ -v --junitxml=test-results/e2e.xml
@@ -87,7 +91,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-results
-          path: module13_is601/test-results/
+          path: test-results/
 
   # ============================================================
   # 2. Security scan (runs after tests pass)
@@ -100,7 +104,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build Docker image
-        run: docker build -t app:test ./module13_is601
+        run: docker build -t app:test .
 
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@master
@@ -132,7 +136,7 @@ jobs:
 
       - uses: docker/build-push-action@v5
         with:
-          context: ./module13_is601
+          context: .
           push: true
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/is601_module13:latest
