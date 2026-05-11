@@ -1,264 +1,238 @@
-# 📦 Project Setup
+# IS601 Module 13 – FastAPI Calculator with JWT Auth
+
+A FastAPI application featuring JWT-based user authentication and a calculation history dashboard, backed by PostgreSQL and containerised with Docker.
 
 ---
 
-# 🧩 1. Install Homebrew (Mac Only)
+## Table of Contents
 
-> Skip this step if you're on Windows.
-
-Homebrew is a package manager for macOS.  
-You’ll use it to easily install Git, Python, Docker, etc.
-
-**Install Homebrew:**
-
-```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-```
-
-**Verify Homebrew:**
-
-```bash
-brew --version
-```
-
-If you see a version number, you're good to go.
+1. [Requirements](#requirements)
+2. [Running the Project](#running-the-project)
+   - [With Docker Compose (recommended)](#with-docker-compose-recommended)
+   - [Without Docker (local dev)](#without-docker-local-dev)
+3. [Front-End Pages](#front-end-pages)
+4. [API Endpoints](#api-endpoints)
+5. [Running Tests](#running-tests)
+   - [Unit Tests](#unit-tests)
+   - [Integration Tests](#integration-tests)
+   - [E2E Tests (Playwright)](#e2e-tests-playwright)
+6. [CI/CD Pipeline](#cicd-pipeline)
+7. [Docker Hub](#docker-hub)
 
 ---
 
-# 🧩 2. Install and Configure Git
+## Requirements
 
-## Install Git
-
-- **MacOS (using Homebrew)**
-
-```bash
-brew install git
-```
-
-- **Windows**
-
-Download and install [Git for Windows](https://git-scm.com/download/win).  
-Accept the default options during installation.
-
-**Verify Git:**
-
-```bash
-git --version
-```
+| Tool | Version |
+|------|---------|
+| Python | 3.10+ |
+| Docker & Docker Compose | Latest |
+| PostgreSQL | 17 (provided via Docker) |
 
 ---
 
-## Configure Git Globals
+## Running the Project
 
-Set your name and email so Git tracks your commits properly:
-
-```bash
-git config --global user.name "Your Name"
-git config --global user.email "your_email@example.com"
-```
-
-Confirm the settings:
+### With Docker Compose (recommended)
 
 ```bash
-git config --list
-```
-
----
-
-## Generate SSH Keys and Connect to GitHub
-
-> Only do this once per machine.
-
-1. Generate a new SSH key:
-
-```bash
-ssh-keygen -t ed25519 -C "your_email@example.com"
-```
-
-(Press Enter at all prompts.)
-
-2. Start the SSH agent:
-
-```bash
-eval "$(ssh-agent -s)"
-```
-
-3. Add the SSH private key to the agent:
-
-```bash
-ssh-add ~/.ssh/id_ed25519
-```
-
-4. Copy your SSH public key:
-
-- **Mac/Linux:**
-
-```bash
-cat ~/.ssh/id_ed25519.pub | pbcopy
-```
-
-- **Windows (Git Bash):**
-
-```bash
-cat ~/.ssh/id_ed25519.pub | clip
-```
-
-5. Add the key to your GitHub account:
-   - Go to [GitHub SSH Settings](https://github.com/settings/keys)
-   - Click **New SSH Key**, paste the key, save.
-
-6. Test the connection:
-
-```bash
-ssh -T git@github.com
-```
-
-You should see a success message.
-
----
-
-# 🧩 3. Clone the Repository
-
-Now you can safely clone the course project:
-
-```bash
+# Clone and enter the project directory
 git clone <repository-url>
-cd <repository-directory>
+cd IS601_Module13/module13_is601
+
+# Start all services (FastAPI app, PostgreSQL, PgAdmin)
+docker compose up --build
 ```
 
----
+The app will be available at **http://localhost:8000**.  
+PgAdmin is available at **http://localhost:5050** (admin@example.com / admin).
 
-# 🛠️ 4. Install Python 3.10+
-
-## Install Python
-
-- **MacOS (Homebrew)**
+To stop:
 
 ```bash
-brew install python
+docker compose down
 ```
 
-- **Windows**
-
-Download and install [Python for Windows](https://www.python.org/downloads/).  
-✅ Make sure you **check the box** `Add Python to PATH` during setup.
-
-**Verify Python:**
+### Without Docker (local dev)
 
 ```bash
-python3 --version
-```
-or
-```bash
-python --version
-```
+cd IS601_Module13/module13_is601
 
----
-
-## Create and Activate a Virtual Environment
-
-(Optional but recommended)
-
-```bash
+# Create and activate a virtual environment
 python3 -m venv venv
-source venv/bin/activate   # Mac/Linux
-venv\Scripts\activate.bat  # Windows
-```
+source venv/bin/activate        # macOS/Linux
+# venv\Scripts\activate.bat    # Windows
 
-### Install Required Packages
-
-```bash
+# Install dependencies
 pip install -r requirements.txt
+
+# Set required environment variable (update credentials as needed)
+export DATABASE_URL="postgresql://postgres:postgres@localhost:5432/fastapi_db"
+export JWT_SECRET_KEY="your-secret-key"
+
+# Start the server
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 ---
 
-# 🐳 5. (Optional) Docker Setup
+## Front-End Pages
 
-> Skip if Docker isn't used in this module.
+| URL | Description |
+|-----|-------------|
+| `http://localhost:8000/` | Home page |
+| `http://localhost:8000/register` | User registration form |
+| `http://localhost:8000/login` | User login form |
+| `http://localhost:8000/dashboard` | Calculation dashboard (requires login) |
+| `http://localhost:8000/docs` | Interactive Swagger API docs |
 
-## Install Docker
+### Register (`/register`)
 
-- [Install Docker Desktop for Mac](https://www.docker.com/products/docker-desktop/)
-- [Install Docker Desktop for Windows](https://www.docker.com/products/docker-desktop/)
+- Fields: **Username**, **Email**, **First Name**, **Last Name**, **Password**, **Confirm Password**
+- Client-side checks: email format, password ≥ 8 chars with uppercase, lowercase, digit, and special character; password match
+- On success: shows confirmation message and redirects to `/login`
 
-## Build Docker Image
+### Login (`/login`)
+
+- Fields: **Email**, **Password**
+- Client-side checks: email format, non-empty fields
+- On success: stores JWT in `localStorage` and redirects to `/dashboard`
+- On failure: displays "Invalid username or password" error
+
+---
+
+## API Endpoints
+
+### Auth
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/auth/register` | Register a new user; returns 201 with user data |
+| `POST` | `/auth/login` | Login with email/password; returns JWT tokens or 401 |
+| `POST` | `/auth/token` | OAuth2 form-based login (for Swagger UI) |
+
+**Register payload:**
+
+```json
+{
+  "username": "johndoe",
+  "email": "john@example.com",
+  "first_name": "John",
+  "last_name": "Doe",
+  "password": "SecurePass123!",
+  "confirm_password": "SecurePass123!"
+}
+```
+
+**Login payload:**
+
+```json
+{
+  "username": "john@example.com",
+  "password": "SecurePass123!"
+}
+```
+
+Returns access token, refresh token, expiry, and user details.
+
+### Calculations (all require `Authorization: Bearer <token>`)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/calculations` | Create a calculation |
+| `GET` | `/calculations` | List all calculations for the current user |
+| `GET` | `/calculations/{id}` | Get a specific calculation |
+| `PUT` | `/calculations/{id}` | Update a calculation's inputs |
+| `DELETE` | `/calculations/{id}` | Delete a calculation |
+
+Supported calculation types: `addition`, `subtraction`, `multiplication`, `division`.
+
+---
+
+## Running Tests
+
+All tests assume a PostgreSQL instance is reachable at the `DATABASE_URL` environment variable.
 
 ```bash
-docker build -t <image-name> .
+cd IS601_Module13/module13_is601
+source venv/bin/activate
+export DATABASE_URL="postgresql://user:password@localhost:5432/mytestdb"
 ```
 
-## Run Docker Container
+### Unit Tests
+
+Tests for the core arithmetic operations (`add`, `subtract`, `multiply`, `divide`):
 
 ```bash
-docker run -it --rm <image-name>
+pytest tests/unit/ --cov=app --cov-report=term-missing
 ```
 
----
+### Integration Tests
 
-# 🚀 6. Running the Project
-
-- **Without Docker**:
+Tests for the database models, authentication logic, and API endpoints:
 
 ```bash
-python main.py
+pytest tests/integration/ -v
 ```
 
-(or update this if the main script is different.)
+### E2E Tests (Playwright)
 
-- **With Docker**:
+End-to-end browser tests that spin up the FastAPI server and interact with the actual HTML pages.
+
+**First-time setup — install Playwright browsers:**
 
 ```bash
-docker run -it --rm <image-name>
+playwright install --with-deps chromium
 ```
 
----
-
-# 📝 7. Submission Instructions
-
-After finishing your work:
+**Run all E2E tests:**
 
 ```bash
-git add .
-git commit -m "Complete Module X"
-git push origin main
+pytest tests/e2e/ -v
 ```
 
-Then submit the GitHub repository link as instructed.
+**What the E2E tests cover:**
+
+| Test | Type | Description |
+|------|------|-------------|
+| `test_register_valid_data_shows_success` | Positive | Fills the register form with valid data, confirms success message |
+| `test_login_valid_credentials_shows_success` | Positive | Logs in with correct credentials, confirms success and JWT in localStorage |
+| `test_register_short_password_shows_error` | Negative | Short password triggers client-side error without hitting the server |
+| `test_login_wrong_password_shows_error` | Negative | Wrong password → server 401 → error message shown in UI |
+| `test_user_registration` | API | Registration via HTTP, validates response fields |
+| `test_user_login` | API | Login via HTTP, validates token response fields |
+| `test_create_calculation_*` | API | CRUD operations on calculations (addition, subtraction, multiplication, division) |
+
+**Run all tests at once:**
+
+```bash
+pytest tests/ -v
+```
 
 ---
 
-# 🔥 Useful Commands Cheat Sheet
+## CI/CD Pipeline
 
-| Action                         | Command                                          |
-| ------------------------------- | ------------------------------------------------ |
-| Install Homebrew (Mac)          | `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"` |
-| Install Git                     | `brew install git` or Git for Windows installer |
-| Configure Git Global Username  | `git config --global user.name "Your Name"`      |
-| Configure Git Global Email     | `git config --global user.email "you@example.com"` |
-| Clone Repository                | `git clone <repo-url>`                          |
-| Create Virtual Environment     | `python3 -m venv venv`                           |
-| Activate Virtual Environment   | `source venv/bin/activate` / `venv\Scripts\activate.bat` |
-| Install Python Packages        | `pip install -r requirements.txt`               |
-| Build Docker Image              | `docker build -t <image-name> .`                |
-| Run Docker Container            | `docker run -it --rm <image-name>`               |
-| Push Code to GitHub             | `git add . && git commit -m "message" && git push` |
+The GitHub Actions workflow (`.github/workflows/test.yml`) runs on every push and pull request to `main`:
 
----
+1. **test** – Starts a PostgreSQL service, installs dependencies, installs Playwright Chromium, then runs unit, integration, and E2E tests in sequence. Uploads JUnit XML results as an artifact.
+2. **security** – Builds the Docker image and runs a Trivy vulnerability scan (CRITICAL/HIGH).
+3. **deploy** – On `main` only: builds a multi-arch image (`linux/amd64`, `linux/arm64`) and pushes it to Docker Hub using `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` repository secrets.
 
-# 📋 Notes
+**Required GitHub Secrets:**
 
-- Install **Homebrew** first on Mac.
-- Install and configure **Git** and **SSH** before cloning.
-- Use **Python 3.10+** and **virtual environments** for Python projects.
-- **Docker** is optional depending on the project.
+| Secret | Description |
+|--------|-------------|
+| `DOCKERHUB_USERNAME` | Your Docker Hub username |
+| `DOCKERHUB_TOKEN` | Docker Hub access token |
 
 ---
 
-# 📎 Quick Links
+## Docker Hub
 
-- [Homebrew](https://brew.sh/)
-- [Git Downloads](https://git-scm.com/downloads)
-- [Python Downloads](https://www.python.org/downloads/)
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-- [GitHub SSH Setup Guide](https://docs.github.com/en/authentication/connecting-to-github-with-ssh)
+On a successful `main` branch run the CI/CD pipeline publishes:
+
+```
+<DOCKERHUB_USERNAME>/is601_module13:latest
+<DOCKERHUB_USERNAME>/is601_module13:<git-sha>
+```

@@ -1,0 +1,23 @@
+# Local development extras — NOT used in production / CI.
+# docker compose up  automatically merges this file with docker-compose.yml.
+# To run without it:  docker compose -f docker-compose.yml up
+
+services:
+  pgadmin:
+    image: dpage/pgadmin4
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD}
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - app-network
+
+volumes:
+  pgadmin_data:
+    driver: local

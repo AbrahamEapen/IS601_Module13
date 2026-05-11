@@ -106,10 +106,20 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Helper function to validate password strength
     function isValidPassword(password) {
-        return password.length >= 8 && // at least 8 characters
-               /[A-Z]/.test(password) && // at least one uppercase
-               /[a-z]/.test(password) && // at least one lowercase
-               /[0-9]/.test(password); // at least one number
+        return password.length >= 8 &&                    // at least 8 characters
+               /[A-Z]/.test(password) &&                  // at least one uppercase
+               /[a-z]/.test(password) &&                  // at least one lowercase
+               /[0-9]/.test(password) &&                  // at least one number
+               /[!@#$%^&*()\-_=+\[\]{}|;:,.<>?]/.test(password); // at least one special char
+    }
+
+    function passwordErrorMessage(password) {
+        if (password.length < 8) return 'Password must be at least 8 characters long';
+        if (!/[A-Z]/.test(password)) return 'Password must contain at least one uppercase letter';
+        if (!/[a-z]/.test(password)) return 'Password must contain at least one lowercase letter';
+        if (!/[0-9]/.test(password)) return 'Password must contain at least one number';
+        if (!/[!@#$%^&*()\-_=+\[\]{}|;:,.<>?]/.test(password)) return 'Password must contain at least one special character (!@#$%^&*...)';
+        return null;
     }
 
     form.addEventListener('submit', async function(e) {
@@ -140,8 +150,9 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        if (!isValidPassword(formData.password)) {
-            showError('Password must be at least 8 characters long and contain uppercase, lowercase, and numbers');
+        const pwdError = passwordErrorMessage(formData.password);
+        if (pwdError) {
+            showError(pwdError);
             return;
         }
 
